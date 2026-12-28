@@ -224,10 +224,10 @@ private struct LivePage: View {
 
     /// 单击清屏。双击和狂戳是点赞，由 PokeGesture 管，这里只是等一等别抢
     private var taps: some Gesture {
-        TapGesture(count: 2).exclusively(before: TapGesture().onEnded {
+        TapGesture().onEnded {
             guard Date.now.timeIntervalSince(lastLike) > 0.8 else { return }
             withAnimation(.smooth(duration: 0.25)) { if writes { writes = false } else { isClear.toggle() } }
-        })
+        }
     }
 
     private func connect() async {

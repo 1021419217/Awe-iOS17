@@ -19,45 +19,25 @@ final class AweScrollBridge: ObservableObject {
     private var sizeObs: NSKeyValueObservation?
     private var idleWork: DispatchWorkItem?
     private var programmaticUntil: Date = .distantPast
-    private var dragging = false
-    private var panTarget: PanTarget?
+    private var lastOffset: CGPoint = .zero
+    private var lastChangeAt: Date = .distantPast
 
     /// 每次偏移变化都会回调（含用户拖拽与代码滚动）
     var onScroll: ((AweScrollInfo) -> Void)?
     /// 停稳后回调一次
     var onIdle: ((AweScrollInfo) -> Void)?
 
-    private final class PanTarget {
-        weak var bridge: AweScrollBridge?
-        @objc func changed(_ gesture: UIPanGestureRecognizer) {
-            guard let b = bridge else { return }
-            b.dragging = gesture.state == .began || gesture.state == .changed
-            if b.dragging { b.cancelIdle() }
-        }
-    }
-
     func attach(_ sv: UIScrollView?) {
         guard let sv else {
             offsetObs = nil
             sizeObs = nil
-            if let old = scrollView, let target = panTarget {
-                old.removeGestureRecognizer(target)
-            }
-            panTarget = nil
             scrollView = nil
             return
         }
         guard scrollView !== sv else { return }
         attach(nil)
         scrollView = sv
-        let target = PanTarget()
-        target.bridge = self
-        panTarget = target
-        target.cancelsTouchesInView = false
-        target.delaysTouchesBegan = false
-        target.delaysTouchesEnded = false
-        sv.addGestureRecognizer(target)
-
+        lastOffset = sv.contentOffset
         offsetObs = sv.observe(\.contentOffset, options: [.initial, .new]) { [weak self] sv, _ in
             Task { @MainActor in self?.changed(sv) }
         }
@@ -72,8 +52,12 @@ final class AweScrollBridge: ObservableObject {
     }
 
     private func changed(_ sv: UIScrollView) {
-        let isProgrammatic = Date() < programmaticUntil
-        let isDragging = dragging && !isProgrammatic
+        let now = Date()
+        let isProgrammatic = now < programmaticUntil
+        let moved = abs(sv.contentOffset.x - lastOffset.x) > 0.5 || abs(sv.contentOffset.y - lastOffset.y) > 0.5
+        let isDragging = !isProgrammatic && moved && now.timeIntervalSince(lastChangeAt) < 0.12
+        lastOffset = sv.contentOffset
+        if moved { lastChangeAt = now }
         let phase: AweScrollPhase = isDragging ? .interacting : (isProgrammatic ? .decelerating : .idle)
         let info = AweScrollInfo(
             offset: sv.contentOffset,
@@ -97,7 +81,7 @@ final class AweScrollBridge: ObservableObject {
             }
         }
         idleWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: work)
     }
 
     func scrollTo(y: CGFloat, animated: Bool = true) {
@@ -140,10 +124,6 @@ private struct AweScrollViewFinder: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {
         DispatchQueue.main.async { attach(uiView.aweHostScrollView) }
-    }
-
-    static func dismantleUIView(_ uiView: UIView, coordinator: ()) {
-        // attach(nil) 由 bridge 的 deinit / 重新挂载触发
     }
 }
 

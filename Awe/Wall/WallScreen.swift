@@ -25,10 +25,10 @@ struct WallScreen: View {
             .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             .aweScrollBridge(pager)
             .onAppear { pager.onScroll = { info in
-                guard info.viewport.width > 0, $router.wrappedValue.path.isEmpty else { return }
+                guard info.viewport.width > 0, router.path.isEmpty else { return }
                 let idx = Int(round(max(info.offset.x, 0) / (info.viewport.width + $strip.wrappedValue)))
                 let shown = StreamOrder.shared.shown
-                if shown.indices.contains(idx) { $router.wrappedValue.stream = shown[idx] }
+                if shown.indices.contains(idx) { router.stream = shown[idx] }
             } }
             .onChange(of: router.stream) { _, s in
                 guard let idx = StreamOrder.shared.shown.firstIndex(of: s) else { return }

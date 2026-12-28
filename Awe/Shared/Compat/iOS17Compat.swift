@@ -84,7 +84,7 @@ private struct AweGeometryKey<T: Equatable>: PreferenceKey {
 extension View {
     func aweOnGeometryChange<T: Equatable>(
         for type: T.Type,
-        of transform: @escaping (GeometryProxy) -> T,
+        _ transform: @escaping (GeometryProxy) -> T,
         action: @escaping (T) -> Void
     ) -> some View {
         background {
@@ -97,12 +97,31 @@ extension View {
         }
     }
 
-    func aweOnGeometryChange<T: Equatable>(
-        for type: T.Type,
-        _ transform: @escaping (GeometryProxy) -> T,
-        action: @escaping (T) -> Void
-    ) -> some View {
-        aweOnGeometryChange(for: type, of: transform, action: action)
+    /// iOS 18 的 .symbolEffect(.rotate, options: .repeat(.continuous)) 在 iOS 17 不可用
+    @ViewBuilder
+    func aweRotateContinuous(isActive: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            self.symbolEffect(.rotate, options: .repeat(.continuous).speed(2), isActive: isActive)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func aweRotateOnce<V: Equatable>(value: V) -> some View {
+        if #available(iOS 18.0, *) {
+            self.symbolEffect(.rotate, value: value)
+        } else {
+            self
+        }
+    }
+
+    func aweVariableContinuous(isActive: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            return AnyView(self.symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: isActive))
+        } else {
+            return AnyView(self.symbolEffect(.variableColor.iterative, isActive: isActive))
+        }
     }
 }
 
@@ -184,4 +203,29 @@ final class AweScrollTarget: ObservableObject {
 /// 兼容 iOS 18 onScrollPhaseChange 的粗略相位
 enum AweScrollPhase: Equatable {
     case idle, tracking, interacting, decelerating
+}
+
+// MARK: - 其他零散高版本接口
+
+/// iOS 18 .toolbar(removing: .title)
+struct AweToolbarTitleRemover: ViewModifier {
+    let hide: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.toolbar(removing: hide ? .title : nil)
+        } else {
+            content
+        }
+    }
+}
+
+/// iOS 17.4 UIButton.performPrimaryAction()
+enum AwePrimaryAction {
+    static func fire(_ button: UIButton) {
+        if #available(iOS 17.4, *) {
+            button.performPrimaryAction()
+        } else {
+            button.sendActions(for: .touchUpInside)
+        }
+    }
 }

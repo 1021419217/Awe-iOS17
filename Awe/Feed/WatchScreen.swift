@@ -368,14 +368,14 @@ struct WatchScreen: View {
             .scrollDisabled(showsPanel || writes || showsTools || isClean || isLocked)
             .onAppear { pager.onScroll = { info in
                 isSwiping = info.isDragging
-                guard info.viewport.width > 0, $isFront.wrappedValue else { return }
+                guard info.viewport.width > 0, isFront else { return }
                 let shown = StreamOrder.shared.shown
                 let idx = Int(round(max(info.offset.x, 0) / info.viewport.width))
-                if shown.indices.contains(idx), $router.wrappedValue.stream != shown[idx] { $router.wrappedValue.stream = shown[idx] }
+                if shown.indices.contains(idx), router.stream != shown[idx] { router.stream = shown[idx] }
             }; pager.onIdle = { info in
                 isSwiping = false
                 // 已经在最前面了还往右拉：回首页
-                if info.offset.x < -44 { $router.wrappedValue.back() }
+                if info.offset.x < -44 { router.back() }
             } }
         } else if !model.posts.isEmpty {
             page(model, true)

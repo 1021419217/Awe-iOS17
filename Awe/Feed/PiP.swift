@@ -4,7 +4,7 @@ import AweCore
 
 /// 清屏看视频时回桌面，画面缩成系统的小窗接着放。只在清屏里开着，退出清屏就是普通的回桌面
 @MainActor
-final class PiP: NSObject, @MainActor AVPictureInPictureControllerDelegate {
+final class PiP: NSObject, AVPictureInPictureControllerDelegate {
     private var controller: AVPictureInPictureController?
     private weak var layer: AVPlayerLayer?
     /// 小窗开着，或者正在打开

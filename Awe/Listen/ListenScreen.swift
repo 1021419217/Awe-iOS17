@@ -285,7 +285,7 @@ struct ListenQueue: View {
                     if isOn {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.45))
                         Image(systemName: "waveform").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
-                            .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: !listener.pool.clock.isPaused)
+                            .aweVariableContinuous(isActive: !listener.pool.clock.isPaused)
                     }
                 }
             VStack(alignment: .leading, spacing: 4) {

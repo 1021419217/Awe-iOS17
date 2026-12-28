@@ -472,7 +472,6 @@ struct PictureViewer: View {
                 .gesture(DragGesture()
                     .updating($pull) { v, s, _ in if s != .zero || v.translation.height > 0 { s = v.translation } }
                     .onEnded { v in if v.translation.height > 110 || (v.translation.height > 20 && v.predictedEndTranslation.height > 320) { leave(from: v.translation) } })
-                .containerBackground(.clear, for: .navigation)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("关闭", systemImage: "xmark") { dismiss() } } }
         }
         .background { Color.black.opacity(1 - far).ignoresSafeArea() }

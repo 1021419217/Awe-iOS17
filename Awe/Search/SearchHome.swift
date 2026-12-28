@@ -67,7 +67,7 @@ private struct NotesHeader: View {
                 }
             } label: {
                 Image(systemName: "arrow.clockwise").font(.subheadline).foregroundStyle(.secondary)
-                    .symbolEffect(.rotate, options: .repeat(.continuous).speed(2), isActive: isSpinning)
+                    .aweRotateContinuous(isActive: isSpinning)
                     .frame(width: 44, height: 40, alignment: .trailing).contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -153,8 +153,8 @@ private struct GuessWords: View {
                     Text("猜你想搜").font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
                     Button { Task { await next() } } label: {
-                        Label { Text("换一换") } icon: { Image(systemName: "arrow.clockwise").symbolEffect(.rotate, value: start) }
-                            .labelIconToTitleSpacing(4)
+                        Label { Text("换一换") } icon: { Image(systemName: "arrow.clockwise").aweRotateOnce(value: start) }
+                            
                             .font(.subheadline).foregroundStyle(.secondary)
                             .frame(minWidth: 44, minHeight: 40).contentShape(.rect)
                     }

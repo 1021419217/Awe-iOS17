@@ -220,7 +220,7 @@ private struct MenuButton: UIViewRepresentable {
         DispatchQueue.main.async {
             opens = false
             // 不在窗口里时弹菜单，系统会直接崩
-            if b.window != nil { b.performPrimaryAction() }
+            if b.window != nil { AwePrimaryAction.fire(b) }
         }
     }
 }
