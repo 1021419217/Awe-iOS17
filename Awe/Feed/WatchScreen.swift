@@ -133,6 +133,7 @@ struct WatchScreen: View {
             let below = fold.map { $0.isTabletop ? full - $0.first.maxY : 0 } ?? (isWide ? 0 : sheetHeight)
         return AnyView(
             ZStack {
+            AnyView(
               ZStack {
                 // 还没有作品时点空白处也能收起工具条，有了就由画面自己处理
                 Color(AmbientView.base).onTapGesture { showsTools = false }
@@ -207,8 +208,8 @@ struct WatchScreen: View {
                         .animation(.smooth(duration: 0.2), value: sheetHeight > 40 || isSwiping)
                         .opacity(hidesBar ? 0 : 1)
                         .animation(.smooth(duration: 0.35), value: hidesBar)
-                }
             )
+                }
                 // 玻璃条被面板盖住，或者在半折的另一半时，图集的进度留在图下面
                 if fold != nil || below > 40 || docks, model.current?.isGallery == true {
                     PageBar(clock: model.pool.clock).frame(maxWidth: 240).padding(.horizontal, 24)
@@ -251,22 +252,28 @@ struct WatchScreen: View {
               }
               .animation(.smooth(duration: 0.2), value: qualityAt)
               .sensoryFeedback(.selection, trigger: wheelMain)
+            )
               if let fold, let post = model.current {
+                AnyView(
                   deck(post, in: fold.second, trailing: fold.isTabletop ? 0 : safe.trailing, holdsControls: fold.isTabletop,
                        bottom: max(min(safe.bottom, 40) - 12, 12))
                       // 工具条开着时，点评论这边也是先收起它
                       .overlay { if showsTools { Color.clear.contentShape(.rect).onTapGesture { showsTools = false } } }
+                )
                   if !fold.isTabletop {
                       // 当书拿：进度和前后翻放左页底下，和右页的输入框在一条线上。作者和文案右页里有，这里不重复
+                      AnyView(
                       controls(post).padding(.horizontal, 16)
                           .padding(.bottom, Self.barBottom(safe))
                           .frame(width: fold.first.width, height: fold.first.height, alignment: .bottom)
                           .position(x: fold.first.midX, y: fold.first.midY)
                           .transition(.opacity)
+                      )
                   }
               }
               // 顶部：当前频道的胶囊（居左，划动在胶囊里反馈切换）+ 搜索
               if showsChannels {
+                AnyView(
                   HStack(spacing: 10) {
                       ChannelBar(isSwiping: isSwiping)
                       Spacer(minLength: 8)
@@ -282,18 +289,24 @@ struct WatchScreen: View {
                   .padding(.horizontal, 14)
                   .padding(.top, safe.top + 2)
                   .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                )
               } else if isMain, !theater {
+                AnyView(
                   StreamFlash(stream: router.stream, isSwiping: isSwiping)
                       .position(x: (width - safe.trailing + safe.leading) / 2, y: press.barY)
+                )
               }
               if !hasStrip, !isClean, !theater {
                   // 胶囊旁边放得下就和它齐平，放不下就在它上面；桌面那样立着时在上半屏的画面角上
                   let isBeside = (width - 460) / 2 > CornerButtons.size.width + 24
                   let bottom = fold.map { $0.first.maxY - 20 } ?? full - Self.barBottom(safe) - (isBeside ? 0 : 54 + 12)
+                AnyView(
                   CornerButtons(press: press, isOpen: isToolsUp, title: isMain ? "消息" : "返回", symbol: isMain ? "bubble" : "chevron.backward",
                                 badge: isMain ? router.allUnread : 0, isShown: sheetHeight <= 40 && !writes && scrub == nil) { isMain ? router.open(.messages) : router.back() }
                       .position(x: width - (isBeside ? 20 : 12) - CornerButtons.size.width / 2, y: bottom - CornerButtons.size.height / 2)
+                )
               }
+              AnyView(
               WatchTools(model: model, isMain: isMain, press: press, namesOnRight: press.center.x < width / 2,
                          room: hasStrip ? full - press.center.y - (isWide ? 0 : Self.barBottom(safe) + 54 - 10) : press.center.y, opensUp: !hasStrip, isOpen: $showsTools) { up in
                   isToolsUp = up
@@ -301,15 +314,19 @@ struct WatchScreen: View {
                   if up, !isWide { showsPanel = false }
               }
               .position(press.center)
+              )
               // 单独进来看的横屏视频：右上角放全屏入口（主流那条在频道栏旁边）
               if !isMain, isWideVideo, Orientation.shared.isSlab, !theater, !isClean, !showsPanel, !writes, sheetHeight <= 40 {
+                AnyView(
                   theaterEntry
                       .padding(.trailing, 14).padding(.top, safe.top + 2)
                       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                       .transition(.opacity)
+                )
               }
               // 全屏看时的退出，和底下那一条一起进出
               if theater {
+                AnyView(
                   Button { Orientation.shared.turn(landscape: false) } label: {
                       Image(systemName: "chevron.down")
                           .font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
@@ -320,6 +337,7 @@ struct WatchScreen: View {
                   .opacity(!isClean && (isPaused || isLive) ? 1 : 0)
                   .animation(.smooth(duration: 0.35), value: !isClean && (isPaused || isLive))
                   .position(x: safe.leading + 12 + 22, y: safe.top + 12 + 22)
+                )
               }
             }
             // 转屏、折叠以后按钮换了地方
@@ -333,6 +351,7 @@ struct WatchScreen: View {
             .onDisappear { Orientation.shared.allowLandscape(false, for: page) }
             .sheet(isPresented: Binding(get: { showsPanel && !isWide && fold == nil }, set: { if !$0 { showsPanel = false } })) {
                 if let post = model.current {
+                    AnyView(
                     PostPanel(post: post, model: model) { showsPanel = false }
                         // 面板上沿的位置：图集的进度条贴着它
                         .aweOnGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY - $0.safeAreaInsets.top } action: { top in
@@ -348,6 +367,7 @@ struct WatchScreen: View {
                         .presentationContentInteraction(.scrolls)
                         .aweNavigationTransition(sourceID: "panel", in: glass)
                         .background { SheetClosing { closePanel() } }
+                    )
                 }
             }
         }

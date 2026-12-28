@@ -54,7 +54,7 @@ struct ChatScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // 名字旁边带着火花，和列表里一样
-            ToolbarItem(placement: .title) {
+            ToolbarItem(placement: .principal) {
                 HStack(spacing: 6) {
                     Text(chat.conversation.name).font(.headline).lineLimit(1)
                     if let s = chat.conversation.streak { StreakBadge(streak: s) }
