@@ -1,0 +1,45 @@
+name: build-ios17
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios17-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODEGEN: "2.49.1"
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        id: xcodegen
+        with:
+          path: ~/xcodegen
+          key: xcodegen-${{ env.XCODEGEN }}
+      - if: steps.xcodegen.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSLo /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  /tmp/xcodegen.zip" | shasum -a 256 -c
+          unzip -q /tmp/xcodegen.zip -d ~
+      - run: echo "$HOME/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - run: scripts/build-ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Awe-iOS17
+          path: build/Awe-ios17.ipa
+          if-no-files-found: error
