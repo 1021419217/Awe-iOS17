@@ -233,11 +233,11 @@ struct WatchScreen: View {
               .animation(.smooth(duration: 0.2), value: model.pool.boost == nil)
               .sensoryFeedback(trigger: model.pool.boost != nil) { was, now in now && !was ? .impact(weight: .medium, intensity: 0.9) : nil }
               .overlay {
-                  SpeedBridge(hold: SpeedHold(pool: model.pool, locks: $locksSpeed, width: width,
-                                              wheel: WheelHold(began: { wheelBegan($0, width: width, full: full) },
-                                                               moved: { wheelMoved($0) }, ended: wheelEnded)) {
-                      model.current.map { !$0.isGallery && $0.live == nil } == true && !writes
-                  }, origin: watchOrigin)
+                SpeedBridge(hold: SpeedHold(pool: model.pool, locks: $locksSpeed, width: width,
+                                            wheel: WheelHold(began: { wheelBegan($0, width: width, full: full) },
+                                                             moved: { wheelMoved($0) }, ended: wheelEnded),
+                                            allows: { model.current.map { !$0.isGallery && $0.live == nil } == true && !writes }),
+                            origin: watchOrigin)
               }
               .overlay {
                   if let c = wheelCenter, let post = model.current {
@@ -374,7 +374,6 @@ struct WatchScreen: View {
                     )
                 }
             }
-        }
         )
     }
 

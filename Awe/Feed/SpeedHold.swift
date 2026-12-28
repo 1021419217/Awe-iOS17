@@ -27,7 +27,7 @@ struct SpeedHold {
         let hit = UIImpactFeedbackGenerator(style: .medium), tick = UISelectionFeedbackGenerator()
     }
 
-    func handle(_ g: UILongPressGestureRecognizer, at local: CGPoint, c: Coordinator) {
+    @MainActor func handle(_ g: UILongPressGestureRecognizer, at local: CGPoint, c: Coordinator) {
         switch g.state {
         case .began:
             guard allows() else { c.mode = .none; return }
@@ -100,7 +100,9 @@ struct SpeedBridge: UIViewRepresentable {
         @objc func fire(_ g: UILongPressGestureRecognizer) {
             guard let hold else { return }
             let global = g.location(in: nil)
-            hold.handle(g, at: CGPoint(x: global.x - origin.x, y: global.y - origin.y), c: state)
+            let local = CGPoint(x: global.x - origin.x, y: global.y - origin.y)
+            let c = state
+            Task { @MainActor in hold.handle(g, at: local, c: c) }
         }
     }
 

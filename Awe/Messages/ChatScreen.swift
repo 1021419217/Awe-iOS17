@@ -28,7 +28,6 @@ struct ChatScreen: View {
             .animation(.smooth(duration: 0.28), value: list.last?.id)
         }
         .defaultScrollAnchor(.bottom)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .overlay {
             if list.isEmpty {
