@@ -8,6 +8,11 @@ final class DYLiveFLV: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum State: Sendable { case waiting, playing, failed }
 
     let layer = AVSampleBufferDisplayLayer()
+    /// isReadyForDisplay 是 iOS 17.4 才有的；17.0 没有这个探针，认为画面正常避免误切线路
+    private var hasDisplayedFrame: Bool {
+        if #available(iOS 17.4, *) { return layer.isReadyForDisplay }
+        return true
+    }
     /// 都在主线程回调
     var onState: (@MainActor (State) -> Void)?
     var onSize: (@MainActor (CGSize) -> Void)?
@@ -383,7 +388,7 @@ final class DYLiveFLV: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             } else if left > Self.maxLag, sync.rate == 1 { sync.rate = 1.1 } else if left < 1.5, sync.rate > 1 { sync.rate = 1 }
         }
         // 声音在走、画面一直不出来：换一条线路
-        dark = isPlaying && heldAt == nil && videoFormat != nil && !layer.isReadyForDisplay ? dark + 0.25 : 0
+        dark = isPlaying && heldAt == nil && videoFormat != nil && !hasDisplayedFrame ? dark + 0.25 : 0
         if dark > 3, skipped < streams.count {
             DYLiveModel.log("DDLIVE no picture, next")
             skipped += 1
@@ -392,7 +397,7 @@ final class DYLiveFLV: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         }
         #if DEBUG
         beats += 1
-        if beats % 12 == 0 { DYLiveModel.log("DDLIVE state=\(video.status.rawValue) err=\(video.error?.localizedDescription ?? "-") flush=\(video.requiresFlushToResumeDecoding) ready=\(video.isReadyForMoreMediaData) t=\(sync.currentTime().seconds) last=\(last) rate=\(sync.rate) frame=\(layer.frame) up=\(layer.superlayer != nil) shown=\(layer.isReadyForDisplay)") }
+        if beats % 12 == 0 { DYLiveModel.log("DDLIVE state=\(video.status.rawValue) err=\(video.error?.localizedDescription ?? "-") flush=\(video.requiresFlushToResumeDecoding) ready=\(video.isReadyForMoreMediaData) t=\(sync.currentTime().seconds) last=\(last) rate=\(sync.rate) frame=\(layer.frame) up=\(layer.superlayer != nil) shown=\(hasDisplayedFrame)") }
         #endif
         if Date.now.timeIntervalSince(idleSince) > 8 { DYLiveModel.log("DDLIVE stalled"); connect() }
     }

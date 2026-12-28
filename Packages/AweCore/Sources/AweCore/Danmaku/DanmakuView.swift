@@ -40,7 +40,7 @@ public final class DanmakuView: UIView {
             wipe()
             queue = []; queued = []; cursor = 0; lastTime = -1
             clock = DYDanmakuClock()
-            setNeedsUpdateProperties()
+            setNeedsLayout()
         }
     }
 
@@ -81,9 +81,8 @@ public final class DanmakuView: UIView {
 
     // MARK: 外面的变化
 
-    /// 读到的设置和弹幕列表一变，系统会自动再调一次
-    public override func updateProperties() {
-        super.updateProperties()
+    /// 读到的设置和弹幕列表一变，就在 layoutSubviews 里再同步一次
+    private func updateProperties() {
         let s = DanmakuSettings.shared
         if fontSize != s.fontSize || strength != s.opacity {
             fontSize = s.fontSize
@@ -104,6 +103,7 @@ public final class DanmakuView: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        updateProperties()
         // 设了几行就几行，只是最多占到六成高
         lanes = min(wantLanes, max(Int((bounds.height * 0.6 - topInset) / Self.laneHeight), 0))
         var top = topInset
@@ -125,7 +125,7 @@ public final class DanmakuView: UIView {
             fade.startPoint = CGPoint(x: 0, y: 0.5)
             fade.endPoint = CGPoint(x: 1, y: 0.5)
             fade.colors = [UIColor.black.cgColor, UIColor.clear.cgColor]
-            fade.locations = [NSNumber(value: 1 - 28 / max(bounds.width, 29)), 1]
+            fade.locations = [NSNumber(value: 1 - 28 / max(bounds.width, CGFloat(29))), 1]
             clip.mask = fades ? fade : nil
         }
     }

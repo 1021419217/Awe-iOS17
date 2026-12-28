@@ -8,7 +8,7 @@ xcodebuild -project Awe.xcodeproj -scheme Awe -configuration Release -destinatio
   -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
   COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee build/xcodebuild.log
 # xcodebuild 在管道里会吞掉失败码，按日志判定
-if grep -q '^** BUILD FAILED **' build/xcodebuild.log; then exit 1; fi
+if grep -q '\*\* BUILD FAILED \*\*' build/xcodebuild.log; then exit 1; fi
 rm -rf build/Payload build/Awe-ios17.ipa
 mkdir build/Payload
 cp -R build/derived/Build/Products/Release-iphoneos/Awe.app build/Payload/
