@@ -21,14 +21,7 @@ struct ChatScreen: View {
             LazyVStack(spacing: 0) {
                 if chat.hasMore { ProgressView().padding(16).onAppear { Task { await chat.loadOlder() } } }
                 ForEach(Array(list.enumerated()), id: \.element.id) { i, m in
-                    let before = i > 0 ? list[i - 1] : nil
-                    let breaks = before.map { m.date.timeIntervalSince($0.date) > 300 } ?? true
-                    if breaks { Text(m.date.moment).font(.caption).foregroundStyle(.secondary).padding(.top, i == 0 ? 8 : 20).padding(.bottom, 10) }
-                    // 同一个人连着说的挨在一起
-                    let follows = !breaks && before?.isMine == m.isMine && before?.sender == m.sender && before?.isSystem == false
-                    row(m, showsSender: chat.conversation.isGroup && !m.isMine && !follows, leads: !follows)
-                        .padding(.top, breaks ? 0 : follows ? 3 : 12)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    messageRow(m, index: i, in: list)
                 }
             }
             .padding(.horizontal, 12).padding(.bottom, 8)
@@ -74,6 +67,20 @@ struct ChatScreen: View {
         .onChange(of: draft.isFocused) { _, on in if on { chat.composeBegan() } }
         .task(id: "\(tries)|\(client.generation)") { await chat.run() }
         .fullScreenCover(item: $picture) { PictureViewer(url: $0.url, key: $0.key, data: $0.data) }
+    }
+
+    @ViewBuilder private func messageRow(_ m: ChatMessage, index i: Int, in list: [ChatMessage]) -> some View {
+        let before = i > 0 ? list[i - 1] : nil
+        let breaks = before.map { m.date.timeIntervalSince($0.date) > 300 } ?? true
+        if breaks {
+            Text(m.date.moment).font(.caption).foregroundStyle(.secondary)
+                .padding(.top, i == 0 ? 8 : 20).padding(.bottom, 10)
+        }
+        // 同一个人连着说的挨在一起
+        let follows = !breaks && before?.isMine == m.isMine && before?.sender == m.sender && before?.isSystem == false
+        row(m, showsSender: chat.conversation.isGroup && !m.isMine && !follows, leads: !follows)
+            .padding(.top, breaks ? 0 : follows ? 3 : 12)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     @ViewBuilder private func row(_ m: ChatMessage, showsSender: Bool, leads: Bool) -> some View {

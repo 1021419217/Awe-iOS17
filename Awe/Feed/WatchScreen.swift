@@ -63,6 +63,54 @@ struct WatchScreen: View {
 
     var body: some View {
         GeometryReader { geo in
+            stage(geo)
+        }
+        .background(Color(AmbientView.base))
+        .overlay {
+            if isMain, isFront, !guideSeen, !model.posts.isEmpty, !isClean {
+                GuideOverlay { guideSeen = true }.transition(.opacity)
+            }
+        }
+        .immersive()
+        .navigationBarBackButtonHidden()
+        .navigationBarTitleDisplayMode(.inline)
+        .aweOnGeometryChange(for: Bool.self) { Self.isStrip(max($0.safeAreaInsets.leading, $0.safeAreaInsets.trailing)) } action: { hasStrip = $0; showsTools = false }
+        .toolbar {
+            // 侧边最多两颗：私信有未读，一直看得见；别的都在工具里
+            if hasStrip, !isClean {
+                if isMain {
+                    ToolbarItem(placement: .topBarTrailing) { Button("消息", systemImage: "bubble") { router.open(.messages) }.badge(router.allUnread) }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { Button("返回", systemImage: "chevron.backward", action: router.back) }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: press.tap) {
+                        Label {
+                            Text(isToolsUp ? "收起工具" : "工具")
+                        } icon: {
+                            if !isToolsUp, Updater.shared.hasNews { Image(uiImage: ToolIcon.withNews) } else { Image(systemName: isToolsUp ? "xmark" : "slider.horizontal.3") }
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: "\(isFront)|\(ObjectIdentifier(model))|\(Locator.shared.city?.code ?? "")") {
+            guard isFront else { return }
+            if isMain, router.stream == .nearby { await Locator.shared.locateIfNeeded() }
+            await model.loadIfNeeded()
+        }
+        .background { BarPress(press: press).ignoresSafeArea() }
+        .onChange(of: ObjectIdentifier(model)) {
+            // 换了一条流
+            showsPanel = false; showsTools = false; writes = false; readsAll = false; scrub = nil; isClean = false
+        }
+        .onChange(of: isFront) { _, front in if !front { showsPanel = false; showsTools = false; writes = false } }
+        .onChange(of: model.current?.id) { writes = false; readsAll = false; showsTools = false; isZoomed = false }
+        .onChange(of: showsPanel) { _, on in if on { showsTools = false } else { closePanel() } }
+    }
+
+    /// iOS 17 编译器对超长 ViewBuilder 表达式容易超时，拆成独立函数并用 AnyView 隔断类型推断
+    private func stage(_ geo: GeometryProxy) -> some View {
             let safe = geo.safeAreaInsets, full = geo.size.height + safe.top + safe.bottom
             let fold = geo.fold, width = geo.size.width + safe.leading + safe.trailing
             // 直板机横过来就是全屏看：只有画面和弹幕，手势和竖着时一样。直接由屏幕形状算出来，转屏中途不会先闪一下别的布局
@@ -83,6 +131,7 @@ struct WatchScreen: View {
             // 视频页顶部的频道栏：竖屏、没系统侧栏（Duo 外屏不显示，展开/直板机才有）、没折、主流、非沉浸状态
             let showsChannels = isMain && fold == nil && rail == 0 && geo.size.height > geo.size.width && !isClean && !showsPanel && !writes
             let below = fold.map { $0.isTabletop ? full - $0.first.maxY : 0 } ?? (isWide ? 0 : sheetHeight)
+        return AnyView(
             ZStack {
               ZStack {
                 // 还没有作品时点空白处也能收起工具条，有了就由画面自己处理
@@ -110,6 +159,7 @@ struct WatchScreen: View {
                     let media = FeedCell.mediaSize(post, in: box, strip: rail).width
                     // 画面铺到系统栏底下时，玻璃条也跟着放宽；那一栏只占上半截
                     let strip = media > box.width - rail + 1 ? 0 : rail
+            AnyView(
                     VStack(spacing: 12) {
                         // 面板开着、正在拖进度时让画面干净
                         let hidesText = isClean || theater || docks || scrub != nil || writes || post.live != nil
@@ -158,6 +208,7 @@ struct WatchScreen: View {
                         .opacity(hidesBar ? 0 : 1)
                         .animation(.smooth(duration: 0.35), value: hidesBar)
                 }
+            )
                 // 玻璃条被面板盖住，或者在半折的另一半时，图集的进度留在图下面
                 if fold != nil || below > 40 || docks, model.current?.isGallery == true {
                     PageBar(clock: model.pool.clock).frame(maxWidth: 240).padding(.horizontal, 24)
@@ -300,48 +351,7 @@ struct WatchScreen: View {
                 }
             }
         }
-        .background(Color(AmbientView.base))
-        .overlay {
-            if isMain, isFront, !guideSeen, !model.posts.isEmpty, !isClean {
-                GuideOverlay { guideSeen = true }.transition(.opacity)
-            }
-        }
-        .immersive()
-        .navigationBarBackButtonHidden()
-        .navigationBarTitleDisplayMode(.inline)
-        .aweOnGeometryChange(for: Bool.self) { Self.isStrip(max($0.safeAreaInsets.leading, $0.safeAreaInsets.trailing)) } action: { hasStrip = $0; showsTools = false }
-        .toolbar {
-            // 侧边最多两颗：私信有未读，一直看得见；别的都在工具里
-            if hasStrip, !isClean {
-                if isMain {
-                    ToolbarItem(placement: .topBarTrailing) { Button("消息", systemImage: "bubble") { router.open(.messages) }.badge(router.allUnread) }
-                } else {
-                    ToolbarItem(placement: .topBarLeading) { Button("返回", systemImage: "chevron.backward", action: router.back) }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: press.tap) {
-                        Label {
-                            Text(isToolsUp ? "收起工具" : "工具")
-                        } icon: {
-                            if !isToolsUp, Updater.shared.hasNews { Image(uiImage: ToolIcon.withNews) } else { Image(systemName: isToolsUp ? "xmark" : "slider.horizontal.3") }
-                        }
-                    }
-                }
-            }
-        }
-        .task(id: "\(isFront)|\(ObjectIdentifier(model))|\(Locator.shared.city?.code ?? "")") {
-            guard isFront else { return }
-            if isMain, router.stream == .nearby { await Locator.shared.locateIfNeeded() }
-            await model.loadIfNeeded()
-        }
-        .background { BarPress(press: press).ignoresSafeArea() }
-        .onChange(of: ObjectIdentifier(model)) {
-            // 换了一条流
-            showsPanel = false; showsTools = false; writes = false; readsAll = false; scrub = nil; isClean = false
-        }
-        .onChange(of: isFront) { _, front in if !front { showsPanel = false; showsTools = false; writes = false } }
-        .onChange(of: model.current?.id) { writes = false; readsAll = false; showsTools = false; isZoomed = false }
-        .onChange(of: showsPanel) { _, on in if on { showsTools = false } else { closePanel() } }
+        )
     }
 
     /// 主要的四条流横着排，一次划一条；别的地方点进来的就这一条

@@ -22,7 +22,7 @@ struct WallScreen: View {
                 }
                 .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+            .scrollTargetBehavior(.viewAligned)
             .aweScrollBridge(pager)
             .onAppear { pager.onScroll = { info in
                 guard info.viewport.width > 0, router.path.isEmpty else { return }

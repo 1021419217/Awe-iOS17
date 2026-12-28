@@ -179,7 +179,7 @@ private struct LivePage: View {
             .contentShape(.rect)
             // 只装在画面这一层：装在外面会把上面按钮的点击也抢走
             .gesture(taps)
-            .gesture(PokeGesture(space: .named("live")) { like(at: $0) })
+            .overlay { PokeBridge { p in like(at: CGPoint(x: p.x - liveOrigin.x, y: p.y - liveOrigin.y)) } }
             HeartLayer(hearts: hearts)
             if !isClear {
                 Group {
@@ -194,6 +194,7 @@ private struct LivePage: View {
         }
         .frame(width: box.width, height: box.height, alignment: .topLeading)
         .coordinateSpace(.named("live"))
+        .aweOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { liveOrigin = $0.origin }
         .animation(.smooth(duration: 0.3), value: player.size)
         // 连着翻过去的不连，停下来再开
         .task(id: isCurrent) {
@@ -221,6 +222,7 @@ private struct LivePage: View {
     }
 
     @State private var hasLeft = false
+    @State private var liveOrigin: CGPoint = .zero
 
     /// 单击清屏。双击和狂戳是点赞，由 PokeGesture 管，这里只是等一等别抢
     private var taps: some Gesture {

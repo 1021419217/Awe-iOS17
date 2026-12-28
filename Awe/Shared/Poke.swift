@@ -51,13 +51,41 @@ final class PokeRecognizer: UIGestureRecognizer {
     override func reset() { starts = [:] }
 }
 
-struct PokeGesture: UIGestureRecognizerRepresentable {
-    let space: NamedCoordinateSpace
+/// iOS 17 没有 UIGestureRecognizerRepresentable（iOS 18+），改为把识别器挂到 keyWindow 上。
+/// 识别器本身 cancelsTouchesInView=false 且不与其它识别器互相阻止，不会抢按钮与滚动的点击。
+struct PokeBridge: UIViewRepresentable {
     let action: (CGPoint) -> Void
-    func makeUIGestureRecognizer(context: Context) -> PokeRecognizer { PokeRecognizer() }
-    func updateUIGestureRecognizer(_ r: PokeRecognizer, context: Context) {
-        let converter = context.converter
-        r.onPoke = { action(converter.convert(globalPoint: $0, to: space)) }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        let recognizer = PokeRecognizer()
+        var action: ((CGPoint) -> Void)?
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        let c = context.coordinator
+        c.recognizer.onPoke = { c.action?($0) }
+        DispatchQueue.main.async {
+            guard let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows })
+                .first(where: { $0.isKeyWindow }) else { return }
+            window.addGestureRecognizer(c.recognizer)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.action = action
+    }
+
+    func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.recognizer.view?.removeGestureRecognizer(coordinator.recognizer)
+        coordinator.recognizer.onPoke = nil
     }
 }
 
