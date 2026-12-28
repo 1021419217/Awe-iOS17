@@ -6,7 +6,7 @@ import SwiftUI
 /// - 左右各 30%：按住 2 倍，左右滑换挡，往下滑锁定，松手后保持这个速度。
 /// - 中间 40%：按住冒出轮盘，往一个方向滑高亮那颗，松手执行；松在中间就收起。
 /// 识别器装在整个画面外层，压在文案或玻璃条上也算。
-struct SpeedHold: UIGestureRecognizerRepresentable {
+struct SpeedHold {
     let pool: PlayerPool
     @Binding var locks: Bool
     /// 画面宽度，用来分左右两边和中间
@@ -27,27 +27,17 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
         let hit = UIImpactFeedbackGenerator(style: .medium), tick = UISelectionFeedbackGenerator()
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let g = UILongPressGestureRecognizer()
-        g.minimumPressDuration = 0.35
-        return g
-    }
-
-    // Duo 内屏横着时窗口坐标不跟着转，左右和上下会对调；要用 SwiftUI 换算过的坐标
-    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
-        let c = context.coordinator, at = context.converter.localLocation
+    func handle(_ g: UILongPressGestureRecognizer, at local: CGPoint, c: Coordinator) {
         switch g.state {
         case .began:
             guard allows() else { c.mode = .none; return }
-            let frac = width > 0 ? at.x / width : 0.5
+            let frac = width > 0 ? local.x / width : 0.5
             if Self.middle.contains(frac) {
                 c.mode = .wheel
-                wheel.began(at)
+                wheel.began(local)
             } else {
                 c.mode = .speed
-                c.origin = at
+                c.origin = local
                 locks = false
                 pool.boost = 2
                 // 暂停着长按：直接用倍速放起来，松手后接着放
@@ -58,13 +48,13 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
             }
         case .changed:
             switch c.mode {
-            case .wheel: wheel.moved(at)
+            case .wheel: wheel.moved(local)
             case .speed:
-                let down = at.y - c.origin.y > Self.pull
+                let down = local.y - c.origin.y > Self.pull
                 if down != locks { locks = down; c.hit.impactOccurred(intensity: 0.7) }
                 // 往下锁的时候手会歪，挡位不再跟着变
                 guard !down else { return }
-                let steps = Float(((at.x - c.origin.x) / Self.gear).rounded(.towardZero))
+                let steps = Float(((local.x - c.origin.x) / Self.gear).rounded(.towardZero))
                 let speed = min(max(2 + steps * 0.25, Self.range.lowerBound), Self.range.upperBound)
                 if speed != pool.boost { pool.boost = speed; c.tick.selectionChanged(); c.tick.prepare() }
             case .none: break
@@ -82,6 +72,62 @@ struct SpeedHold: UIGestureRecognizerRepresentable {
             c.mode = .none
         default: break
         }
+    }
+}
+
+/// iOS 17 没有 UIGestureRecognizerRepresentable（iOS 18+），把长按识别器挂到 keyWindow 上，
+/// 用目标视图的窗口原点把坐标换回画面坐标系；cancelsTouchesInView=false 不挡点击与滚动。
+struct SpeedBridge: UIViewRepresentable {
+    let hold: SpeedHold
+    let origin: CGPoint
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let state = SpeedHold.Coordinator()
+        let recognizer = UILongPressGestureRecognizer()
+        var hold: SpeedHold?
+        var origin: CGPoint = .zero
+
+        override init() {
+            super.init()
+            recognizer.minimumPressDuration = 0.35
+            recognizer.cancelsTouchesInView = false
+            recognizer.delegate = self
+            recognizer.addTarget(self, action: #selector(fire(_:)))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc func fire(_ g: UILongPressGestureRecognizer) {
+            guard let hold else { return }
+            let global = g.location(in: nil)
+            hold.handle(g, at: CGPoint(x: global.x - origin.x, y: global.y - origin.y), c: state)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        let c = context.coordinator
+        DispatchQueue.main.async {
+            guard let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows })
+                .first(where: { $0.isKeyWindow }) else { return }
+            window.addGestureRecognizer(c.recognizer)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.hold = hold
+        context.coordinator.origin = origin
+    }
+
+    func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.recognizer.view?.removeGestureRecognizer(coordinator.recognizer)
     }
 }
 

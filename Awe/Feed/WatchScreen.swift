@@ -48,6 +48,7 @@ struct WatchScreen: View {
     @State private var isSwiping = false
     /// 这一页在 Orientation 里的名字
     @State private var page = UUID()
+    @State private var watchOrigin: CGPoint = .zero
     /// 第一次进来给一次手势提示
     @AppStorage("guide.seen") private var guideSeen = false
     @StateObject private var pager = AweScrollBridge()
@@ -231,11 +232,13 @@ struct WatchScreen: View {
               }
               .animation(.smooth(duration: 0.2), value: model.pool.boost == nil)
               .sensoryFeedback(trigger: model.pool.boost != nil) { was, now in now && !was ? .impact(weight: .medium, intensity: 0.9) : nil }
-              .gesture(SpeedHold(pool: model.pool, locks: $locksSpeed, width: width,
-                                 wheel: WheelHold(began: { wheelBegan($0, width: width, full: full) },
-                                                  moved: { wheelMoved($0) }, ended: wheelEnded)) {
-                  model.current.map { !$0.isGallery && $0.live == nil } == true && !writes
-              })
+              .overlay {
+                  SpeedBridge(hold: SpeedHold(pool: model.pool, locks: $locksSpeed, width: width,
+                                              wheel: WheelHold(began: { wheelBegan($0, width: width, full: full) },
+                                                               moved: { wheelMoved($0) }, ended: wheelEnded)) {
+                      model.current.map { !$0.isGallery && $0.live == nil } == true && !writes
+                  }, origin: watchOrigin)
+              }
               .overlay {
                   if let c = wheelCenter, let post = model.current {
                       RadialWheel(center: c, petals: wheelPetals(post), selected: wheelMain)
@@ -345,6 +348,7 @@ struct WatchScreen: View {
             .onChange(of: turns) { _, on in Orientation.shared.allowLandscape(on, for: page) }
             .onChange(of: fold != nil) { _, on in if on { isClean = false } }
             .coordinateSpace(.named("watch"))
+            .aweOnGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { watchOrigin = $0.origin }
             .ignoresSafeArea()
             // 图文笔记：宽屏上一打开正文和评论就在旁边
             .onAppear { if model.opensDetail, isWide, fold == nil { showsPanel = true }; Orientation.shared.allowLandscape(turns, for: page) }
